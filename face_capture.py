@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Dict
 
 class FaceCapture:
     def __init__(self, camera_index=0, resize_width=640, resize_height=480):
@@ -8,6 +8,51 @@ class FaceCapture:
         self.resize_width = resize_width
         self.resize_height = resize_height
         self.cap = None
+        self.available_cameras = {}
+        self._scan_cameras()
+    
+    def _scan_cameras(self, max_check=5) -> Dict[int, str]:
+        self.available_cameras = {}
+        
+        for i in range(max_check):
+            cap = cv2.VideoCapture(i)
+            if cap.isOpened():
+                ret, _ = cap.read()
+                if ret:
+                    self.available_cameras[i] = f'摄像头 {i}'
+                cap.release()
+        
+        return self.available_cameras
+    
+    def get_available_cameras(self) -> Dict[int, str]:
+        return self.available_cameras.copy()
+    
+    def switch_camera(self, new_index: int) -> Tuple[bool, str]:
+        if new_index == self.camera_index and self.cap is not None and self.cap.isOpened():
+            return True, '当前摄像头已在使用中'
+        
+        if new_index not in self.available_cameras:
+            return False, f'摄像头 {new_index} 不可用'
+        
+        if self.cap is not None:
+            self.cap.release()
+            self.cap = None
+        
+        old_index = self.camera_index
+        self.camera_index = new_index
+        
+        if self.start_camera():
+            return True, f'已从摄像头 {old_index} 切换到摄像头 {new_index}'
+        else:
+            self.camera_index = old_index
+            return False, f'无法打开摄像头 {new_index}'
+    
+    def get_current_camera_info(self) -> Dict:
+        return {
+            'index': self.camera_index,
+            'is_open': self.cap is not None and self.cap.isOpened(),
+            'available_cameras': self.available_cameras.copy()
+        }
     
     def start_camera(self):
         if self.cap is not None and self.cap.isOpened():
